@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Launching Soon</title>
+    <link rel="icon" type="image/png" href="title_logo.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: sans-serif;
+        }
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            background-color: #000000;
+        }
+        #social-panel {
+            position: absolute;
+            z-index: 10;
+            display: flex;
+            gap: 35px;
+            justify-content: center;
+            align-items: center;
+            top: calc(50% + 130px); 
+            left: 50%;
+            transform: translateX(-50%);
+            pointer-events: none;
+        }
+        .social-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-decoration: none;
+            opacity: 0;
+            transform: translateY(-40px);
+            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.6s ease;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        .icon-circle {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(212, 175, 55, 0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            background-color: rgba(0, 0, 0, 0.6);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .social-label {
+            margin-top: 10px;
+            font-size: 11px;
+            color: rgba(200, 200, 200, 0.6);
+            letter-spacing: 0.5px;
+            transition: color 0.3s ease;
+        }
+        .social-btn:hover .icon-circle {
+            transform: scale(1.12);
+            box-shadow: 0 0 12px var(--brand-color);
+            border-color: var(--brand-color);
+            color: #ffffff !important;
+            background-color: var(--brand-color);
+        }
+        .social-btn:hover .social-label {
+            color: #ffffff;
+            font-weight: bold;
+        }
+        .social-btn.dropped {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container">
+        <canvas id="stage"></canvas>
+
+        <div id="social-panel">
+            <a class="social-btn" href="https://www.facebook.com/profile.php?id=61590526822134" target="_blank" rel="noopener" style="--brand-color: #1877F2;">
+                <div class="icon-circle" style="color: #1877F2;"><i class="fa-brands fa-facebook-f"></i></div>
+                <div class="social-label">Facebook</div>
+            </a>
+            <a class="social-btn" href="https://www.youtube.com/@AngulugahaMV" target="_blank" rel="noopener" style="--brand-color: #FF0000;">
+                <div class="icon-circle" style="color: #FF0000;"><i class="fa-brands fa-youtube"></i></div>
+                <div class="social-label">YouTube</div>
+            </a>
+            <a class="social-btn" href="https://tiktok.com/@angulugahamv" target="_blank" rel="noopener" style="--brand-color: #00F2EA;">
+                <div class="icon-circle" style="color: #00F2EA;"><i class="fa-brands fa-tiktok"></i></div>
+                <div class="social-label">TikTok</div>
+            </a>
+            <a class="social-btn" href="https://whatsapp.com/channel/0029VbCthS58KMqc9TPyCh40" target="_blank" rel="noopener" style="--brand-color: #25D366;">
+                <div class="icon-circle" style="color: #25D366;"><i class="fa-brands fa-whatsapp"></i></div>
+                <div class="social-label">WhatsApp</div>
+            </a>
+            <a class="social-btn" href="mailto:info@angulugahamv.lk" style="--brand-color: #ffffff;">
+                <div class="icon-circle" style="color: #ffffff;"><i class="fa-regular fa-envelope"></i></div>
+                <div class="social-label">Email</div>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('stage');
+        const ctx = canvas.getContext('2d');
+
+        function resize() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            canvas.style.width = window.innerWidth + 'px';
+            canvas.style.height = window.innerHeight + 'px';
+            ctx.scale(dpr, dpr);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        const STATES = {
+            INTRO_TEXT: 0,
+            ROCKET_IN: 1,
+            CHARACTER_WALK_IN: 2,
+            INTERACT_ROCKET: 3,
+            ERASING: 4,
+            WRITING: 5,
+            CHARACTER_WALK_OUT: 6,
+            SOCIAL_DROP: 7,
+            IDLE: 8
+        };
+        let currentState = STATES.INTRO_TEXT;
+        let stateTimer = 0;
+        let particles = [];
+
+        const character = {
+            x: -50,
+            y: window.innerHeight / 2 + 50,
+            targetX: window.innerWidth / 2,
+            currentSpeed: 3.2,
+            maroon: '#800020',
+            gold: '#D4AF37',
+            bob: 0,
+            armAngle: 0,
+            legSwing: 0,
+            isErasing: false
+        };
+
+        const rocket = {
+            x: window.innerWidth + 50,
+            y: -50,
+            targetX: window.innerWidth / 2 - 40,
+            targetY: window.innerHeight / 2 + 85,
+            vx: 0,
+            vy: 0,
+            angle: 0,
+            active: true,
+            kicked: false
+        };
+
+        const centerX = window.innerWidth / 2;
+        const centerY = window.innerHeight / 2;
+        let chalkOpacity = 1.0;
+
+        const targetTextStrokes = [
+            // S
+            [{x: -140, y: -40}, {x: -170, y: -45}, {x: -170, y: -25}, {x: -140, y: -20}, {x: -140, y: 0}, {x: -170, y: -5}],
+            // T
+            [{x: -125, y: -40}, {x: -85, y: -40}], [{x: -105, y: -40}, {x: -105, y: 0}],
+            // A
+            [{x: -75, y: 0}, {x: -55, y: -40}, {x: -35, y: 0}], [{x: -65, y: -18}, {x: -45, y: -18}],
+            // Y
+            [{x: -25, y: -40}, {x: -5, y: -15}, {x: 15, y: -40}], [{x: -5, y: -15}, {x: -5, y: 0}],
+            // T
+            [{x: -115, y: 30}, {x: -75, y: 30}], [{x: -95, y: 30}, {x: -95, y: 70}],
+            // U
+            [{x: -65, y: 30}, {x: -65, y: 62}, {x: -45, y: 70}, {x: -25, y: 62}, {x: -25, y: 30}],
+            // N
+            [{x: -10, y: 70}, {x: -10, y: 30}, {x: 25, y: 70}, {x: 25, y: 30}],
+            // E
+            [{x: 40, y: 70}, {x: 40, y: 30}, {x: 75, y: 30}], [{x: 40, y: 50}, {x: 68, y: 50}], [{x: 40, y: 70}, {x: 75, y: 70}],
+            // D
+            [{x: 90, y: 70}, {x: 90, y: 30}, {x: 115, y: 35}, {x: 125, y: 50}, {x: 115, y: 65}, {x: 90, y: 70}]
+        ];
+
+        let currentStrokeIndex = 0;
+        let currentPointIndex = 0;
+        let writtenStrokes = [];
+        let activeStrokePoints = [];
+        
+        // Slower Writing Sub-tick Rate Engine
+        let writeTickDivider = 0;
+        const WRITE_SPEED_DELAY = 4; // Higher = slower, more natural stroke execution
+
+        function spawnParticles(x, y, count, type) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * (type === 'erase' ? 2 : (type === 'kick' ? 5 : 0.8)),
+                    vy: (Math.random() - 0.3) * (type === 'erase' ? 1.5 : (type === 'kick' ? -4 : 0.5)),
+                    alpha: 1,
+                    size: Math.random() * 1.6 + 0.4,
+                    color: type === 'erase' ? '#ffffff' : (type === 'kick' ? '#f5f5f5' : '#D4AF37')
+                });
+            }
+        }
+
+        function drawChalkLine(points, color, width, opacity = 1) {
+            if (points.length < 2) return;
+            ctx.save();
+            ctx.strokeStyle = color; ctx.globalAlpha = opacity; ctx.lineWidth = width;
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.setLineDash([1, Math.random() * 2 + 1]);
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                const jitterX = (Math.random() - 0.5) * 0.6;
+                const jitterY = (Math.random() - 0.5) * 0.6;
+                ctx.lineTo(points[i].x + jitterX, points[i].y + jitterY);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawPaperRocket(x, y, angle) {
+            ctx.save();
+            ctx.translate(x, y); ctx.rotate(angle);
+            ctx.strokeStyle = 'rgba(240, 240, 240, 0.85)';
+            ctx.fillStyle = 'rgba(20, 20, 20, 0.4)';
+            ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(20, 0); ctx.lineTo(-15, -10); ctx.lineTo(-5, 0); ctx.lineTo(-15, 10);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(20, 0); ctx.stroke();
+            ctx.restore();
+        }
+
+        function loop() {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+            stateTimer++;
+
+            particles.forEach((p, index) => {
+                p.x += p.vx; p.y += p.vy; p.alpha -= 0.012;
+                if (p.alpha <= 0) particles.splice(index, 1);
+                else {
+                    ctx.save(); ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+                }
+            });
+
+            switch(currentState) {
+                case STATES.INTRO_TEXT:
+                    ctx.save(); ctx.font = 'normal 42px Georgia, serif'; ctx.fillStyle = `rgba(245, 245, 245, ${chalkOpacity})`; ctx.textAlign = 'center'; ctx.fillText('angulugahamv.lk', centerX, centerY); ctx.restore();
+                    if (stateTimer > 60) { currentState = STATES.ROCKET_IN; stateTimer = 0; }
+                    break;
+
+                case STATES.ROCKET_IN:
+                    ctx.save(); ctx.font = 'normal 42px Georgia, serif'; ctx.fillStyle = `rgba(245, 245, 245, ${chalkOpacity})`; ctx.textAlign = 'center'; ctx.fillText('angulugahamv.lk', centerX, centerY); ctx.restore();
+                    rocket.x += (rocket.targetX - rocket.x) * 0.04;
+                    rocket.y += (rocket.targetY - rocket.y) * 0.04;
+                    rocket.angle = Math.atan2(rocket.targetY - rocket.y, rocket.targetX - rocket.x) + Math.PI;
+
+                    if (Math.abs(rocket.x - rocket.targetX) < 2 && Math.abs(rocket.y - rocket.targetY) < 2) {
+                        rocket.angle = -0.2;
+                        if (stateTimer > 120) { currentState = STATES.CHARACTER_WALK_IN; stateTimer = 0; }
+                    }
+                    break;
+
+                case STATES.CHARACTER_WALK_IN:
+                    ctx.save(); ctx.font = 'normal 42px Georgia, serif'; ctx.fillStyle = `rgba(245, 245, 245, ${chalkOpacity})`; ctx.textAlign = 'center'; ctx.fillText('angulugahamv.lk', centerX, centerY); ctx.restore();
+                    character.currentSpeed = 3.2;
+                    character.x += character.currentSpeed;
+                    character.bob = Math.sin(stateTimer * 0.16) * 3.5;
+                    character.legSwing = Math.sin(stateTimer * 0.16) * 0.45;
+                    character.armAngle = Math.sin(stateTimer * 0.1) * 0.2;
+
+                    if (character.x >= rocket.x - 35) { currentState = STATES.INTERACT_ROCKET; stateTimer = 0; }
+                    break;
+
+                case STATES.INTERACT_ROCKET:
+                    ctx.save(); ctx.font = 'normal 42px Georgia, serif'; ctx.fillStyle = `rgba(245, 245, 245, ${chalkOpacity})`; ctx.textAlign = 'center'; ctx.fillText('angulugahamv.lk', centerX, centerY); ctx.restore();
+                    character.bob = 0; character.legSwing = -0.6; character.armAngle = -0.8;
+
+                    if (stateTimer === 8) {
+                        rocket.kicked = true; rocket.vx = -12; rocket.vy = -7;
+                        spawnParticles(rocket.x, rocket.y, 8, 'kick');
+                    }
+                    if (stateTimer > 30) { currentState = STATES.ERASING; character.isErasing = true; stateTimer = 0; }
+                    break;
+
+                case STATES.ERASING:
+                    character.bob = Math.sin(stateTimer * 0.12) * 1.5;
+                    character.legSwing = Math.sin(stateTimer * 0.08) * 0.12;
+                    character.armAngle = Math.sin(stateTimer * 0.2) * 0.65;
+                    character.x += Math.sin(stateTimer * 0.02) * 1.1; 
+
+                    if (chalkOpacity > 0) {
+                        chalkOpacity -= 0.0035;
+                        if (stateTimer % 2 === 0) spawnParticles(character.x + 24, centerY - 10 + character.bob, 2, 'erase');
+                    }
+                    if (chalkOpacity <= 0) { chalkOpacity = 0; character.isErasing = false; currentState = STATES.WRITING; stateTimer = 0; }
+
+                    if (chalkOpacity > 0) {
+                        ctx.save(); ctx.font = 'normal 42px Georgia, serif'; ctx.fillStyle = `rgba(245, 245, 245, ${chalkOpacity})`; ctx.textAlign = 'center'; ctx.fillText('angulugahamv.lk', centerX, centerY); ctx.restore();
+                    }
+                    break;
+
+                case STATES.WRITING:
+                    writtenStrokes.forEach(stroke => drawChalkLine(stroke, character.gold, 3.8, 1));
+
+                    if (currentStrokeIndex < targetTextStrokes.length) {
+                        let strokeData = targetTextStrokes[currentStrokeIndex];
+                        let targetPt = strokeData[currentPointIndex];
+                        let absTargetX = centerX + targetPt.x;
+                        let absTargetY = centerY + targetPt.y;
+
+                        // Smooth interpolation toward next position point
+                        character.x += (absTargetX - 35 - character.x) * 0.05;
+                        character.y += (absTargetY - 20 - character.y) * 0.05;
+                        character.bob = Math.sin(stateTimer * 0.08) * 0.6;
+                        character.legSwing = Math.sin(stateTimer * 0.06) * 0.1;
+                        character.armAngle = 0.35;
+
+                        writeTickDivider++;
+                        if (writeTickDivider >= WRITE_SPEED_DELAY) {
+                            writeTickDivider = 0;
+                            activeStrokePoints.push({x: absTargetX, y: absTargetY});
+                            spawnParticles(absTargetX, absTargetY, 1, 'write');
+                            
+                            currentPointIndex++;
+                            if (currentPointIndex >= strokeData.length) {
+                                writtenStrokes.push([...activeStrokePoints]);
+                                activeStrokePoints = [];
+                                currentPointIndex = 0;
+                                currentStrokeIndex++;
+                            }
+                        }
+                    } else { 
+                        currentState = STATES.CHARACTER_WALK_OUT; 
+                        stateTimer = 0; 
+                    }
+
+                    if (activeStrokePoints.length > 0) drawChalkLine(activeStrokePoints, character.gold, 3.8, 1);
+                    break;
+
+                case STATES.CHARACTER_WALK_OUT:
+                    writtenStrokes.forEach(stroke => drawChalkLine(stroke, character.gold, 3.8, 1));
+                    character.y += (window.innerHeight / 2 + 50 - character.y) * 0.06;
+                    character.x += character.currentSpeed;
+                    character.bob = Math.sin(stateTimer * 0.16) * 3.5;
+                    character.legSwing = Math.sin(stateTimer * 0.16) * 0.45;
+                    character.armAngle = Math.sin(stateTimer * 0.1) * 0.2;
+
+                    if (character.x > window.innerWidth + 100) { currentState = STATES.SOCIAL_DROP; stateTimer = 0; }
+                    break;
+
+                case STATES.SOCIAL_DROP:
+                    writtenStrokes.forEach(stroke => drawChalkLine(stroke, character.gold, 3.8, 1));
+                    
+                    const domButtons = document.querySelectorAll('.social-btn');
+                    domButtons.forEach((btn, index) => {
+                        if (stateTimer > index * 8) {
+                            btn.classList.add('dropped');
+                        }
+                    });
+
+                    if (stateTimer > domButtons.length * 8 + 30) {
+                        currentState = STATES.IDLE;
+                    }
+                    break;
+
+                case STATES.IDLE:
+                    writtenStrokes.forEach(stroke => drawChalkLine(stroke, character.gold, 3.8, 1));
+                    break;
+            }
+
+            if (rocket.active && currentState !== STATES.INTRO_TEXT) {
+                if (rocket.kicked) {
+                    rocket.x += rocket.vx; rocket.y += rocket.vy; rocket.vy += 0.15;
+                    rocket.angle = Math.atan2(rocket.vy, rocket.vx);
+                    if (rocket.x < -50 || rocket.y > window.innerHeight + 50) rocket.active = false;
+                }
+                drawPaperRocket(rocket.x, rocket.y, rocket.angle);
+            }
+
+            if (currentState !== STATES.INTRO_TEXT && currentState !== STATES.SOCIAL_DROP && currentState !== STATES.IDLE) {
+                ctx.save(); ctx.translate(character.x, character.y + character.bob);
+
+                // Left Leg
+                ctx.save(); ctx.translate(-5, 0); ctx.rotate(character.legSwing); ctx.strokeStyle = character.maroon; ctx.lineWidth = 7; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 24); ctx.stroke();
+                ctx.fillStyle = character.maroon; ctx.fillRect(-2, 22, 10, 5); ctx.restore();
+
+                // Right Leg
+                ctx.save(); ctx.translate(5, 0); ctx.rotate(-character.legSwing); ctx.strokeStyle = character.maroon; ctx.lineWidth = 7; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 24); ctx.stroke();
+                ctx.fillStyle = character.maroon; ctx.fillRect(-2, 22, 10, 5); ctx.restore();
+                
+                // Torso & Head
+                ctx.fillStyle = character.maroon;
+                ctx.beginPath(); ctx.arc(0, -20, 16, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(0, -48, 10, 0, Math.PI * 2); ctx.fill();
+
+                // Arm + Tool
+                ctx.save(); ctx.translate(12, -22); ctx.rotate(character.armAngle); ctx.fillStyle = character.maroon; ctx.fillRect(0, -4, 22, 8); 
+                if (character.isErasing) {
+                    ctx.fillStyle = '#444444'; ctx.fillRect(22, -8, 14, 14);
+                } else {
+                    ctx.fillStyle = character.gold; ctx.fillRect(22, -3, 10, 5);
+                }
+                ctx.restore(); ctx.restore();
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        loop();
+    </script>
+</body>
+</html>
